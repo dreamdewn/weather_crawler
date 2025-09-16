@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>上海市天气数据爬虫系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Microsoft YaHei', sans-serif;
+        }
+        .main-container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            margin: 20px auto;
+            padding: 30px;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+            padding-bottom: 20px;
+            border-bottom: 3px solid #667eea;
+        }
+        .header h1 {
+            color: #333;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        .header p {
+            color: #666;
+            font-size: 1.1em;
+        }
+        .form-section {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 30px;
+        }
+        .form-section h3 {
+            color: #495057;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+        }
+        .form-section h3 i {
+            margin-right: 10px;
+            color: #667eea;
+        }
+        .btn-custom {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            border: none;
+            border-radius: 25px;
+            padding: 12px 30px;
+            color: white;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            margin: 5px;
+        }
+        .btn-custom:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+            color: white;
+        }
+        .btn-success-custom {
+            background: linear-gradient(45deg, #28a745, #20c997);
+        }
+        .btn-info-custom {
+            background: linear-gradient(45deg, #17a2b8, #6f42c1);
+        }
+        .btn-warning-custom {
+            background: linear-gradient(45deg, #ffc107, #fd7e14);
+        }
+        .result-section {
+            background: #fff;
+            border-radius: 15px;
+            padding: 25px;
+            margin-top: 30px;
+            border: 2px solid #e9ecef;
+        }
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+        .spinner-border {
+            color: #667eea;
+        }
+        .alert-custom {
+            border-radius: 10px;
+            border: none;
+            font-weight: 500;
+        }
+        .chart-container {
+            text-align: center;
+            margin-top: 20px;
+        }
+        .chart-container img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+        .data-preview {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 15px;
+        }
+        .data-preview table {
+            margin-bottom: 0;
+        }
+        .region-select {
+            background: white;
+            border: 2px solid #e9ecef;
+            border-radius: 10px;
+            padding: 10px;
+            font-size: 1.1em;
+        }
+        .region-select:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="row justify-content-center">
+            <div class="col-lg-10">
+                <div class="main-container">
+                    <!-- 页面头部 -->
+                    <div class="header">
+                        <h1><i class="fas fa-cloud-sun"></i> 上海市天气数据爬虫系统</h1>
+                        <p>基于中国气象局数据的智能天气分析平台</p>
+                    </div>
+
+                    <!-- 操作表单 -->
+                    <div class="form-section">
+                        <h3><i class="fas fa-cog"></i> 数据操作设置</h3>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <label for="regionSelect" class="form-label">选择地区</label>
+                                <select class="form-select region-select" id="regionSelect">
+                                    {% for key, region in regions.items() %}
+                                    <option value="{{ key }}" {% if key == '徐家汇' %}selected{% endif %}>
+                                        {{ region.name }} - {{ region.description }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="daysInput" class="form-label">爬取天数 (1-30天)</label>
+                                <input type="number" class="form-control region-select" id="daysInput" 
+                                       value="7" min="1" max="30" placeholder="请输入天数">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 操作按钮 -->
+                    <div class="form-section">
+                        <h3><i class="fas fa-play-circle"></i> 执行操作</h3>
+                        <div class="text-center">
+                            <button class="btn btn-custom btn-success-custom" onclick="crawlData()">
+                                <i class="fas fa-download"></i> 爬取数据
+                            </button>
+                            <button class="btn btn-custom btn-info-custom" onclick="analyzeData()">
+                                <i class="fas fa-chart-line"></i> 数据分析
+                            </button>
+                            <button class="btn btn-custom btn-warning-custom" onclick="generateChart()">
+                                <i class="fas fa-chart-bar"></i> 生成图表
+                            </button>
+                            <button class="btn btn-custom" onclick="combinedOperation()">
+                                <i class="fas fa-magic"></i> 一键完成
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 数据导出 -->
+                    <div class="form-section">
+                        <h3><i class="fas fa-file-export"></i> 数据导出</h3>
+                        <div class="row mb-3">
+                            <div class="col-md-4">
+                                <label for="exportType" class="form-label">导出类型</label>
+                                <select class="form-select region-select" id="exportType">
+                                    <option value="all">完整数据包</option>
+                                    <option value="raw_data">原始数据</option>
+                                    <option value="processed_data">处理后数据</option>
+                                    <option value="analysis_report">分析报告</option>
+                                    <option value="charts">图表</option>
+                                    <option value="summary">数据摘要</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="exportFormat" class="form-label">导出格式</label>
+                                <select class="form-select region-select" id="exportFormat">
+                                    <option value="excel">Excel (.xlsx)</option>
+                                    <option value="csv">CSV (.csv)</option>
+                                    <option value="json">JSON (.json)</option>
+                                    <option value="png">图片 (.png)</option>
+                                    <option value="zip">压缩包 (.zip)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4 d-flex align-items-end">
+                                <button class="btn btn-custom btn-success-custom w-100" onclick="exportData()">
+                                    <i class="fas fa-download"></i> 导出数据
+                                </button>
+                            </div>
+                        </div>
+                        <div class="alert alert-info alert-custom">
+                            <i class="fas fa-info-circle"></i> 
+                            <strong>导出说明:</strong> 
+                            请先执行"一键完成"操作获取数据，然后选择导出类型和格式进行导出。
+                        </div>
+                    </div>
+
+                    <!-- 加载状态 -->
+                    <div class="loading" id="loading">
+                        <div class="spinner-border" role="status">
+                            <span class="visually-hidden">处理中...</span>
+                        </div>
+                        <p class="mt-2">正在处理数据，请稍候...</p>
+                    </div>
+
+                    <!-- 结果显示区域 -->
+                    <div class="result-section" id="resultSection" style="display: none;">
+                        <h3><i class="fas fa-chart-area"></i> 处理结果</h3>
+                        <div id="resultContent"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // 显示加载状态
+        function showLoading() {
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('resultSection').style.display = 'none';
+        }
+
+        // 隐藏加载状态
+        function hideLoading() {
+            document.getElementById('loading').style.display = 'none';
+        }
+
+        // 显示结果
+        function showResult(content) {
+            document.getElementById('resultContent').innerHTML = content;
+            document.getElementById('resultSection').style.display = 'block';
+            hideLoading();
+        }
+
+        // 显示错误
+        function showError(message) {
+            const errorHtml = `
+                <div class="alert alert-danger alert-custom">
+                    <i class="fas fa-exclamation-triangle"></i> ${message}
+                </div>
+            `;
+            showResult(errorHtml);
+        }
+
+        // 显示成功信息
+        function showSuccess(message) {
+            const successHtml = `
+                <div class="alert alert-success alert-custom">
+                    <i class="fas fa-check-circle"></i> ${message}
+                </div>
+            `;
+            showResult(successHtml);
+        }
+
+        // 获取表单数据
+        function getFormData() {
+            return {
+                region: document.getElementById('regionSelect').value,
+                days: parseInt(document.getElementById('daysInput').value)
+            };
+        }
+
+        // 爬取数据
+        async function crawlData() {
+            showLoading();
+            const formData = getFormData();
+            
+            try {
+                const response = await fetch('/api/crawl', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(formData)
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    const content = `
+                        <div class="alert alert-success alert-custom">
+                            <i class="fas fa-check-circle"></i> ${result.message}
+                        </div>
+                        <div class="data-preview">
+                            <h5><i class="fas fa-database"></i> 数据预览</h5>
+                            <p><strong>地区:</strong> ${result.data.region}</p>
+                            <p><strong>天数:</strong> ${result.data.days}天</p>
+                            <p><strong>数据条数:</strong> ${result.data.count}条</p>
+                            <p><strong>原始文件:</strong> ${result.data.raw_file}</p>
+                            <p><strong>处理文件:</strong> ${result.data.processed_file}</p>
+                        </div>
+                    `;
+                    showResult(content);
+                } else {
+                    showError(result.message);
+                }
+            } catch (error) {
+                showError('网络错误: ' + error.message);
+            }
+        }
+
+        // 分析数据
+        async function analyzeData() {
+            showLoading();
+            const formData = getFormData();
+            
+            try {
+                const response = await fetch('/api/analyze', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(formData)
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    const analysis = result.analysis;
+                    const content = `
+                        <div class="alert alert-success alert-custom">
+                            <i class="fas fa-check-circle"></i> ${result.message}
+                        </div>
+                        <div class="data-preview">
+                            <h5><i class="fas fa-chart-line"></i> 分析结果</h5>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <p><strong>平均温度:</strong> ${analysis.temperature_stats.mean.toFixed(1)}°C</p>
+                                    <p><strong>最高温度:</strong> ${analysis.temperature_stats.max.toFixed(1)}°C</p>
+                                    <p><strong>最低温度:</strong> ${analysis.temperature_stats.min.toFixed(1)}°C</p>
+                                </div>
+                                <div class="col-md-6">
+                                    <p><strong>平均湿度:</strong> ${analysis.humidity_stats.mean.toFixed(1)}%</p>
+                                    <p><strong>平均风速:</strong> ${analysis.wind_stats.mean.toFixed(1)} m/s</p>
+                                    <p><strong>数据质量:</strong> ${analysis.data_quality.overall_score.toFixed(1)}/10</p>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    showResult(content);
+                } else {
+                    showError(result.message);
+                }
+            } catch (error) {
+                showError('网络错误: ' + error.message);
+            }
+        }
+
+        // 生成图表
+        async function generateChart() {
+            showLoading();
+            const formData = getFormData();
+            
+            try {
+                const response = await fetch('/api/generate_chart', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(formData)
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    const content = `
+                        <div class="alert alert-success alert-custom">
+                            <i class="fas fa-check-circle"></i> ${result.message}
+                        </div>
+                        <div class="chart-container">
+                            <h5><i class="fas fa-chart-bar"></i> 天气分析图表</h5>
+                            <img src="data:image/png;base64,${result.chart.base64}" alt="天气分析图表">
+                        </div>
+                    `;
+                    showResult(content);
+                } else {
+                    showError(result.message);
+                }
+            } catch (error) {
+                showError('网络错误: ' + error.message);
+            }
+        }
+
+        // 一键完成
+        async function combinedOperation() {
+            showLoading();
+            const formData = getFormData();
+            
+            try {
+                const response = await fetch('/api/combined', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(formData)
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    const analysis = result.analysis;
+                    const content = `
+                        <div class="alert alert-success alert-custom">
+                            <i class="fas fa-check-circle"></i> ${result.message}
+                        </div>
+                        <div class="data-preview">
+                            <h5><i class="fas fa-database"></i> 数据信息</h5>
+                            <p><strong>地区:</strong> ${result.data.region}</p>
+                            <p><strong>天数:</strong> ${result.data.days}天</p>
+                            <p><strong>数据条数:</strong> ${result.data.count}条</p>
+                        </div>
+                        <div class="data-preview">
+                            <h5><i class="fas fa-chart-line"></i> 分析结果</h5>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <p><strong>平均温度:</strong> ${analysis.temperature_stats.mean.toFixed(1)}°C</p>
+                                    <p><strong>最高温度:</strong> ${analysis.temperature_stats.max.toFixed(1)}°C</p>
+                                    <p><strong>最低温度:</strong> ${analysis.temperature_stats.min.toFixed(1)}°C</p>
+                                </div>
+                                <div class="col-md-6">
+                                    <p><strong>平均湿度:</strong> ${analysis.humidity_stats.mean.toFixed(1)}%</p>
+                                    <p><strong>平均风速:</strong> ${analysis.wind_stats.mean.toFixed(1)} m/s</p>
+                                    <p><strong>数据质量:</strong> ${analysis.data_quality.overall_score.toFixed(1)}/10</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="chart-container">
+                            <h5><i class="fas fa-chart-bar"></i> 天气分析图表</h5>
+                            <img src="data:image/png;base64,${result.chart.base64}" alt="天气分析图表">
+                        </div>
+                    `;
+                    showResult(content);
+                } else {
+                    showError(result.message);
+                }
+            } catch (error) {
+                showError('网络错误: ' + error.message);
+            }
+        }
+
+        // 导出数据
+        async function exportData() {
+            const formData = getFormData();
+            const exportType = document.getElementById('exportType').value;
+            const exportFormat = document.getElementById('exportFormat').value;
+            
+            // 验证导出类型和格式的组合
+            const supportedFormats = exportTypeFormatMapping[exportType] || [];
+            if (!supportedFormats.includes(exportFormat)) {
+                showError(`导出类型"${getExportTypeName(exportType)}"不支持"${exportFormat}"格式。支持的格式: ${supportedFormats.join(', ')}`);
+                return;
+            }
+            
+            // 先检查是否有可导出的数据
+            try {
+                const checkResponse = await fetch(`/api/export/check/${formData.region}`);
+                const checkResult = await checkResponse.json();
+                
+                if (!checkResult.has_data) {
+                    showError(checkResult.message + '，请先点击"一键完成"按钮获取数据。');
+                    return;
+                }
+            } catch (error) {
+                showError('检查数据失败: ' + error.message);
+                return;
+            }
+            
+            showLoading();
+            const requestData = {
+                ...formData,
+                export_type: exportType,
+                format: exportFormat
+            };
+            
+            try {
+                const response = await fetch('/api/export', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(requestData)
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    const exportInfo = result.export_info;
+                    const content = `
+                        <div class="alert alert-success alert-custom">
+                            <i class="fas fa-check-circle"></i> ${result.message}
+                        </div>
+                        <div class="data-preview">
+                            <h5><i class="fas fa-file-export"></i> 导出信息</h5>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <p><strong>文件名:</strong> ${exportInfo.filename}</p>
+                                    <p><strong>格式:</strong> ${exportInfo.format.toUpperCase()}</p>
+                                    <p><strong>导出类型:</strong> ${getExportTypeName(exportInfo.export_type)}</p>
+                                </div>
+                                <div class="col-md-6">
+                                    <p><strong>地区:</strong> ${exportInfo.region}</p>
+                                    <p><strong>天数:</strong> ${exportInfo.days}天</p>
+                                    <p><strong>文件大小:</strong> ${formatFileSize(exportInfo.size)}</p>
+                                </div>
+                            </div>
+                            <div class="mt-3">
+                                <button class="btn btn-custom btn-success-custom" onclick="downloadFile('${exportInfo.filename}')">
+                                    <i class="fas fa-download"></i> 下载文件
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                    showResult(content);
+                } else {
+                    showError(result.message);
+                }
+            } catch (error) {
+                showError('网络错误: ' + error.message);
+            }
+        }
+
+        // 获取导出类型名称
+        function getExportTypeName(type) {
+            const typeNames = {
+                'all': '完整数据包',
+                'raw_data': '原始数据',
+                'processed_data': '处理后数据',
+                'analysis_report': '分析报告',
+                'charts': '图表',
+                'summary': '数据摘要'
+            };
+            return typeNames[type] || type;
+        }
+
+        // 格式化文件大小
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        // 下载文件
+        function downloadFile(filename) {
+            // 这里可以实现文件下载逻辑
+            // 由于文件存储在服务器上，可以通过API提供下载链接
+            window.open(`/api/download/${filename}`, '_blank');
+        }
+
+        // 导出类型和格式的对应关系
+        let exportTypeFormatMapping = {};
+        
+        // 初始化导出类型和格式的对应关系
+        async function initExportTypeFormatMapping() {
+            try {
+                const response = await fetch('/api/export/info');
+                const result = await response.json();
+                if (result.success) {
+                    exportTypeFormatMapping = result.export_info.type_format_mapping;
+                    updateExportFormats(); // 初始化格式选项
+                }
+            } catch (error) {
+                console.error('获取导出信息失败:', error);
+            }
+        }
+        
+        // 更新导出格式选项
+        function updateExportFormats() {
+            const exportType = document.getElementById('exportType').value;
+            const exportFormatSelect = document.getElementById('exportFormat');
+            
+            // 清空现有选项
+            exportFormatSelect.innerHTML = '';
+            
+            // 获取该类型支持的格式
+            const supportedFormats = exportTypeFormatMapping[exportType] || [];
+            
+            // 格式名称映射
+            const formatNames = {
+                'csv': 'CSV (.csv)',
+                'excel': 'Excel (.xlsx)',
+                'json': 'JSON (.json)',
+                'png': '图片 (.png)',
+                'zip': '压缩包 (.zip)'
+            };
+            
+            // 添加支持的格式选项
+            supportedFormats.forEach(format => {
+                const option = document.createElement('option');
+                option.value = format;
+                option.textContent = formatNames[format] || format;
+                exportFormatSelect.appendChild(option);
+            });
+            
+            // 如果没有支持的格式，显示提示
+            if (supportedFormats.length === 0) {
+                const option = document.createElement('option');
+                option.value = '';
+                option.textContent = '该类型暂不支持导出';
+                option.disabled = true;
+                exportFormatSelect.appendChild(option);
+            }
+        }
+        
+        // 页面加载完成后的初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('天气数据爬虫系统已加载');
+            
+            // 初始化导出类型和格式的对应关系
+            initExportTypeFormatMapping();
+            
+            // 监听导出类型变化
+            document.getElementById('exportType').addEventListener('change', updateExportFormats);
+        });
+    </script>
+</body>
+</html>
