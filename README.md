@@ -240,17 +240,3 @@ MAX_FILES_PER_TYPE=10
 
 本项目采用 MIT 许可证 - 查看 [LICENSE](LICENSE) 文件了解详情。
 
-## 📞 联系方式
-
-- 项目主页：[GitHub Repository]
-- 问题反馈：[Issues]
-- 邮箱：weather-crawler@example.com
-
-## 🙏 致谢
-
-感谢以下开源项目的支持：
-- [Flask](https://flask.palletsprojects.com/) - Web框架
-- [Pandas](https://pandas.pydata.org/) - 数据处理
-- [Matplotlib](https://matplotlib.org/) - 数据可视化
-- [Requests](https://requests.readthedocs.io/) - HTTP请求
-- [BeautifulSoup](https://www.crummy.com/software/BeautifulSoup/) - HTML解析
